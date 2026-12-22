@@ -81,7 +81,7 @@ vec4 advect(vec2 coords, float timestep, float rdx) {
         tex_size
     );
 
-    float decay = 1.0 + 0. * timestep;
+    float decay = 1.0 + 0.3 * timestep;
 
     return xNew / decay;
 }

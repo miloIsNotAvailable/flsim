@@ -39,7 +39,7 @@ uniform vec2 u_resolution;
 uniform vec2 u_mouse;
 uniform vec3 color;
 uniform float radius;
-
+uniform float time;
 
 void main() {
     ivec2 pixel = ivec2(gl_GlobalInvocationID.xy);
@@ -62,7 +62,7 @@ void main() {
     vec2 d = st - m_uv;
     float acc = exp( -dot( d, d ) / (radius * radius) );
 
-    imageStore(uVelocityWrite, pixel, vec4( velocity.xyz + color * acc, 1. ));
+    imageStore(uVelocityWrite, pixel, vec4( velocity.xyz + time * color * acc, 1. ));
 }
 '''
 
@@ -102,11 +102,11 @@ class Splat:
             F = np.array(scene.mouse_pos) - np.array(scene.mouse_prev)
             F[1] *= -1.
 
-            length = np.linalg.norm(F)
-            if length > 0.0:
-                F /= length
+            # length = np.linalg.norm(F)
+            # if length > 0.0:
+            #     F /= length
 
-            F *= 0.3
+            # F *= 0.3
 
             x, y = scene.mouse_pos
 
@@ -124,6 +124,7 @@ class Splat:
 
             # Force splat
             if scene.mouse_pressed:
+                self.splat.setFloat('time', scene.dt)
                 self.splat.setVec3('color', F[0], F[1], 0.)
 
                 scene.forces_r.toGPU(0, 0, GL_FALSE, 0, GL_READ_WRITE, GL_RGBA32F)
@@ -140,6 +141,7 @@ class Splat:
 
             # Dye splat
             if scene.mouse_right_pressed:
+                self.splat.setFloat('time', 1.)
                 self.splat.setVec3('color', 1., 1., 1.)
 
                 scene.dye_r.toGPU(0, 0, GL_FALSE, 0, GL_READ_WRITE, GL_RGBA32F)
@@ -153,10 +155,8 @@ class Splat:
                 )
 
                 scene.dye_r, scene.dye_w = scene.dye_w, scene.dye_r
-            # self.read, self.write = self.write, self.read
-            # outs = self.inpVals.toCPU(dtype=np.float32)
-            # print(outs)
-            # print( self.read.toCPU() )
+
+            # print( scene.forces_r.toCPU() )
 
         # glViewport(0, 0, scene.width, scene.height)
 

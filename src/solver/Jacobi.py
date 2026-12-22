@@ -92,7 +92,7 @@ class Jacobi:
 
     def render( self, scene ):
 
-        alpha = (1/scene.width) ** 2 / (self.alpha * scene.dt)
+        alpha = self.alpha
         rBeta = 1. / (4 + alpha)
 
         self.jac.setVec2('u_resolution', scene.width, scene.height)

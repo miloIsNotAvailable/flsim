@@ -213,7 +213,7 @@ outs = inpVals.toCPU(dtype=np.float32)
 print(outs)
 
 advect = Advect( scene )
-jacobi = Jacobi( scene, 1., 1. )
+jacobi = Jacobi( scene, .01, 1. )
 splat = Splat( .05, scene )
 
 # @scene.on_render
