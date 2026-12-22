@@ -1,0 +1,227 @@
+from OpenGL.GL import *
+from src.engine.GLFW import GLFW
+import glfw
+
+from src.engine.Buffer import Buffer
+from src.engine.Program import Program, DispatchCompute
+from src.engine.Array import VArray
+
+from src.solver.Splat import Splat
+from src.solver.Advect import Advect
+from src.solver.Jacobi import Jacobi
+from src.engine.Texture import Texture
+
+import ctypes
+import numpy as np
+from src.engine.utils import compileShader 
+
+vertex_shader = '''
+#version 430 core
+
+layout(location = 0) in vec3 aPos;
+
+out vec4 v_uv;
+
+void main() {
+    v_uv = vec4( aPos, 1. );
+    gl_Position = vec4(aPos, 1.0);
+}
+'''
+
+fragment_shader = '''
+#version 430 core
+
+in vec4 v_uv;
+out vec4 FragColor;
+
+uniform vec2 u_resolution;
+
+void main() {
+
+    vec2 st = gl_FragCoord.xy / u_resolution.xy;
+
+    st.x = 2 * st.x - 1.;
+    st.x *= u_resolution.x / u_resolution.y; 
+    
+    FragColor = vec4(cos(st.xy), 1., 1.0);
+}
+'''
+
+
+frag_shader = '''
+#version 430 core
+
+out vec4 FragColor;
+uniform sampler2D uVelocity;
+
+void main() {
+    vec2 uv = gl_FragCoord.xy / vec2(textureSize(uVelocity, 0));
+
+    vec4 gradient = texture(uVelocity, uv);
+
+    FragColor = gradient;
+}
+'''
+
+class Scene( GLFW ):
+    def __init__(self, window_w, window_h, title="", monitor=None, share=None):
+        super().__init__(window_w, window_h, title, monitor, share)
+
+        self.width = window_w
+        self.height = window_h
+
+        self.mouse_pos = (0.0, 0.0)
+        self.mouse_prev = (0.0, 0.0)
+        self.mouse_delta = (0.0, 0.0)
+        self.mouse_pressed = False
+        self.mouse_right_pressed = False
+
+        self.dye_r = Texture( self.width, self.height )
+        self.dye_w = Texture( self.width, self.height )
+        
+        self.forces_r = Texture( self.width, self.height )
+        self.forces_w = Texture( self.width, self.height )
+
+        self.program = Program()
+        self.program.attach(compileShader(vertex_shader, GL_VERTEX_SHADER))
+        self.program.attach(compileShader(frag_shader, GL_FRAGMENT_SHADER))
+        self.program.link()
+
+        self._render_fns = []
+
+    def _update_mouse(self):
+
+        self.mouse_prev = self.mouse_pos
+
+        x, y = glfw.get_cursor_pos(self.window)
+        self.mouse_pos = (x, y)
+
+        self.mouse_delta = (
+            self.mouse_pos[0] - self.mouse_prev[0],
+            self.mouse_pos[1] - self.mouse_prev[1]
+        )
+
+        self.mouse_pressed = (
+            glfw.get_mouse_button(
+                self.window,
+                glfw.MOUSE_BUTTON_LEFT
+            ) == glfw.PRESS
+        )
+
+        self.mouse_right_pressed = (
+            glfw.get_mouse_button(
+                self.window,
+                glfw.MOUSE_BUTTON_RIGHT
+            ) == glfw.PRESS
+        )
+
+
+    def on_render(self, fn):
+        self._render_fns.append(fn)
+        return fn
+    
+    def render(self):
+        self._update_mouse()
+
+        for fn in self._render_fns:
+            fn(self)
+
+        glViewport(0, 0, self.width, self.height)
+
+        self.dye_r.bind(0)
+        # scene.forces_r.bind(0)
+
+        self.program.use()
+        glDrawArrays(GL_TRIANGLES, 0, 6)
+
+shader = '''
+    #version 430
+    layout(local_size_x = 64) in;
+
+    layout(std430, binding = 0) buffer Vals
+    {
+        float vals[];
+    };
+
+    void main() {
+        uint id = gl_GlobalInvocationID.x;
+
+        if( id >= vals.length() ) return;
+
+        vals[id] += 1.;
+    }
+'''
+WIDTH = 800
+HEIGHT = 800
+scene = Scene( WIDTH, HEIGHT, "OpenGL Test", None, None )
+
+vertices = np.array([
+    -1.0, -1.0, 0.0,
+     1.0, -1.0, 0.0,
+    -1.0,  1.0, 0.0,
+
+    -1.0,  1.0, 0.0,
+     1.0, -1.0, 0.0,
+     1.0,  1.0, 0.0,
+], dtype=np.float32)
+
+vbo = Buffer(
+    GL_ARRAY_BUFFER,
+    vertices.nbytes,
+    vertices,
+    GL_STATIC_DRAW
+)
+
+vao = VArray()
+vao.attach(
+    vbo,
+    index=0,
+    size=3,
+    dtype=GL_FLOAT,
+    
+    stride=3 * 4,
+    offset=0
+)
+
+program = Program()
+program.attach(compileShader(vertex_shader, GL_VERTEX_SHADER))
+program.attach(compileShader(fragment_shader, GL_FRAGMENT_SHADER))
+program.link()
+
+program.setVec2( "u_resolution", WIDTH, HEIGHT )
+
+sizeof_uint32 = ctypes.sizeof( ctypes.c_uint32 )
+sizeof_float32 = ctypes.sizeof( ctypes.c_float )
+
+inpData = np.array([1., 2., 3., 4., 5.], dtype=np.float32)
+
+a = DispatchCompute( shader )
+
+inpVals = Buffer(
+    GL_SHADER_STORAGE_BUFFER,
+    len(inpData) * sizeof_float32,
+    inpData,
+    GL_DYNAMIC_COPY
+)
+
+idx = 0
+inpVals.toGPU(idx)
+
+a((len(inpData) + 64 - 1) // 64, 1, 1)
+
+outs = inpVals.toCPU(dtype=np.float32)
+print(outs)
+
+advect = Advect( scene )
+jacobi = Jacobi( scene, 100., 1. )
+splat = Splat( .05, scene )
+
+# @scene.on_render
+# def draw(scene):
+#     glClearColor(0.1, 0.1, 0.1, 1.0)
+#     glClear(GL_COLOR_BUFFER_BIT)
+#     # program.use()
+#     vao.bind()
+#     glDrawArrays(GL_TRIANGLES, 0, len( vertices ) // 3)
+    
+scene.loop()
