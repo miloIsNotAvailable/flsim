@@ -39,6 +39,7 @@ layout(binding = 2) uniform sampler2D velocityTexture;
 
 uniform vec2 u_resolution;
 uniform float time;
+uniform float decay;
 
 vec4 bilerp(sampler2D sam, vec2 uv, vec2 tsize) {
 
@@ -81,9 +82,9 @@ vec4 advect(vec2 coords, float timestep, float rdx) {
         tex_size
     );
 
-    float decay = 1.0 + 0.3 * timestep;
+    float d = 1.0 + decay * timestep;
 
-    return xNew / decay;
+    return xNew / d;
 }
 
 void main() {
@@ -123,6 +124,44 @@ class Advect:
 
         self.adv.setVec2('u_resolution', scene.width, scene.height)
         self.adv.setFloat('time', scene.dt)
+        self.adv.setFloat('decay', 0.)
+
+        scene.forces_w.toGPU(0, 0, GL_FALSE, 0, GL_READ_WRITE, GL_RGBA32F)
+
+        scene.forces_r.bind(1)
+        scene.forces_r.bind(2)
+
+        self.adv(
+            (scene.width + 16 - 1) // 16,
+            (scene.height + 16 - 1) // 16,
+            1
+        )
+
+        glMemoryBarrier(
+            GL_SHADER_IMAGE_ACCESS_BARRIER_BIT |
+            GL_TEXTURE_FETCH_BARRIER_BIT
+        )
+
+        scene.forces_r, scene.forces_w = scene.forces_w, scene.forces_r
+
+class AdvectDye:
+    def __init__( self, scene ):
+        self.scene = scene
+
+        # self.program = Program()
+        # self.program.attach(compileShader(vertex_shader, GL_VERTEX_SHADER))
+        # self.program.attach(compileShader(fragment_shader, GL_FRAGMENT_SHADER))
+        # self.program.link()
+
+        self.adv = DispatchCompute( compute_advect )
+
+        scene.on_render(self.render)
+
+    def render( self, scene ):
+
+        self.adv.setVec2('u_resolution', scene.width, scene.height)
+        self.adv.setFloat('time', scene.dt)
+        self.adv.setFloat('decay', 0.3)
         scene.dye_w.toGPU( 0, 0, GL_FALSE, 0, GL_READ_WRITE, GL_RGBA32F )
 
         scene.dye_r.bind(1)

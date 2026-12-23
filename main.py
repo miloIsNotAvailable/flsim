@@ -7,8 +7,12 @@ from src.engine.Program import Program, DispatchCompute
 from src.engine.Array import VArray
 
 from src.solver.Splat import Splat
-from src.solver.Advect import Advect
+from src.solver.Advect import Advect, AdvectDye
 from src.solver.Jacobi import Jacobi
+from src.solver.Divergence import Divergence
+from src.solver.Pressure import Pressure
+from src.solver.Project import Project
+
 from src.engine.Texture import Texture
 
 import ctypes
@@ -81,6 +85,13 @@ class Scene( GLFW ):
         
         self.forces_r = Texture( self.width, self.height )
         self.forces_w = Texture( self.width, self.height )
+
+        self.pressure_r = Texture( self.width, self.height )
+        self.pressure_w = Texture( self.width, self.height )
+        
+        self.divergence = Texture( self.width, self.height )
+
+
 
         self.program = Program()
         self.program.attach(compileShader(vertex_shader, GL_VERTEX_SHADER))
@@ -212,9 +223,14 @@ a((len(inpData) + 64 - 1) // 64, 1, 1)
 outs = inpVals.toCPU(dtype=np.float32)
 print(outs)
 
-advect = Advect( scene )
-jacobi = Jacobi( scene, .01, 1. )
-splat = Splat( .05, scene )
+AdvectDye( scene )
+Advect( scene )
+Jacobi( scene, .1, 1. )
+Splat( .05, scene )
+Divergence( scene )
+Pressure( scene )
+Project( scene )
+
 
 # @scene.on_render
 # def draw(scene):

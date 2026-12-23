@@ -1,0 +1,83 @@
+from OpenGL.GL import *
+from src.engine.Program import DispatchCompute
+
+compute_pressure = '''
+#version 430 core
+
+layout(local_size_x = 16, local_size_y = 16) in;
+
+layout(rgba32f, binding = 0) uniform image2D substanceOut;
+
+layout(binding = 1) uniform sampler2D xTexture;
+layout(binding = 2) uniform sampler2D bTexture;
+
+uniform vec2 u_resolution;
+
+uniform float alpha;
+uniform float rBeta;
+uniform float time;
+
+vec4 jacobi(vec2 coords,
+              sampler2D x,
+              sampler2D b,
+              vec2 tsize)
+{
+    vec4 xL = texture(x, coords - vec2(1., 0.) * tsize);
+    vec4 xR = texture(x, coords + vec2(1., 0.) * tsize);
+    vec4 xB = texture(x, coords - vec2(0., 1.) * tsize);
+    vec4 xT = texture(x, coords + vec2(0., 1.) * tsize);
+    vec4 bC = texture(b, coords);
+
+    vec4 xNew = (xL + xR + xB + xT + alpha * bC) * rBeta;
+
+    return xNew;
+}
+
+
+void main() {
+
+    ivec2 pixel = ivec2(gl_GlobalInvocationID.xy);
+
+    if (pixel.x >= int(u_resolution.x) ||
+        pixel.y >= int(u_resolution.y))
+        return;
+
+    vec2 uv = (vec2(pixel) + 0.5) / u_resolution;
+    vec4 xNew = jacobi( uv, xTexture, bTexture, 1./u_resolution );
+    
+    imageStore(substanceOut, pixel, xNew);
+}
+'''
+
+class Pressure:
+    def __init__( self, scene ):
+        self.scene = scene
+
+        self.press = DispatchCompute( compute_pressure )
+        
+        scene.on_render(self.render)
+
+    def render( self, scene ):
+
+        alpha = -1.
+        rBeta = .25
+
+        self.press.setVec2('u_resolution', scene.width, scene.height)
+        self.press.setFloat('alpha', alpha)
+        self.press.setFloat('rBeta', rBeta)
+        self.press.setFloat('time', scene.dt)
+
+        for i in range( 30 ):
+
+            scene.pressure_w.toGPU( 0, 0, GL_FALSE, 0, GL_READ_WRITE, GL_RGBA32F )
+            scene.pressure_r.bind(1)
+            scene.divergence.bind(2)
+
+            self.press((scene.width + 16 - 1) // 16, (scene.height + 16 - 1) // 16, 1)
+
+            glMemoryBarrier(GL_SHADER_IMAGE_ACCESS_BARRIER_BIT |
+                            GL_TEXTURE_FETCH_BARRIER_BIT)
+
+            scene.pressure_r, scene.pressure_w = scene.pressure_w, scene.pressure_r
+
+        

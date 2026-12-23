@@ -41,6 +41,7 @@ uniform vec2 u_resolution;
 
 uniform float alpha;
 uniform float rBeta;
+uniform float time;
 
 vec4 jacobi(vec2 coords,
               sampler2D x,
@@ -92,12 +93,15 @@ class Jacobi:
 
     def render( self, scene ):
 
-        alpha = self.alpha
+        alpha = self.alpha ** 2 / scene.dt
         rBeta = 1. / (4 + alpha)
+
+        # print( alpha )
 
         self.jac.setVec2('u_resolution', scene.width, scene.height)
         self.jac.setFloat('alpha', alpha)
         self.jac.setFloat('rBeta', rBeta)
+        self.jac.setFloat('time', scene.dt)
 
         self.original.copy_from(scene.forces_r)
 
