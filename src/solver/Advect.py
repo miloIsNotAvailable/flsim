@@ -44,14 +44,16 @@ uniform float decay;
 vec4 bilerp(sampler2D sam, vec2 uv, vec2 tsize) {
 
     vec2 pos = uv / tsize - 0.5;
-
+    vec2 size = vec2(textureSize(sam, 0));
+    vec2 texel_size = 1.0 / size;
+    
     vec2 base = floor(pos);
     vec2 f = fract(pos);
 
-    vec2 uv00 = (base + vec2(0.5, 0.5)) * tsize;
-    vec2 uv10 = (base + vec2(1.5, 0.5)) * tsize;
-    vec2 uv01 = (base + vec2(0.5, 1.5)) * tsize;
-    vec2 uv11 = (base + vec2(1.5, 1.5)) * tsize;
+    vec2 uv00 = (base + vec2(0.5, 0.5)) * texel_size;
+    vec2 uv10 = (base + vec2(1.5, 0.5)) * texel_size;
+    vec2 uv01 = (base + vec2(0.5, 1.5)) * texel_size;
+    vec2 uv11 = (base + vec2(1.5, 1.5)) * texel_size;
 
     vec4 a = texture(sam, uv00);
     vec4 b = texture(sam, uv10);
@@ -122,7 +124,7 @@ class Advect:
 
     def render( self, scene ):
 
-        self.adv.setVec2('u_resolution', scene.width, scene.height)
+        self.adv.setVec2('u_resolution', scene.tex_width, scene.tex_height)
         self.adv.setFloat('time', scene.dt)
         self.adv.setFloat('decay', 0.)
 
@@ -132,8 +134,8 @@ class Advect:
         scene.forces_r.bind(2)
 
         self.adv(
-            (scene.width + 16 - 1) // 16,
-            (scene.height + 16 - 1) // 16,
+            (scene.tex_width + 16 - 1) // 16,
+            (scene.tex_height + 16 - 1) // 16,
             1
         )
 
@@ -159,15 +161,15 @@ class AdvectDye:
 
     def render( self, scene ):
 
-        self.adv.setVec2('u_resolution', scene.width, scene.height)
+        self.adv.setVec2('u_resolution', scene.tex_width, scene.tex_height)
         self.adv.setFloat('time', scene.dt)
-        self.adv.setFloat('decay', 0.3)
+        self.adv.setFloat('decay', 0.)
         scene.dye_w.toGPU( 0, 0, GL_FALSE, 0, GL_READ_WRITE, GL_RGBA32F )
 
         scene.dye_r.bind(1)
         scene.forces_r.bind(2)
 
-        self.adv((scene.width + 16 - 1) // 16, (scene.height + 16 - 1) // 16, 1)
+        self.adv((scene.tex_width + 16 - 1) // 16, (scene.tex_height + 16 - 1) // 16, 1)
 
         glMemoryBarrier(GL_SHADER_IMAGE_ACCESS_BARRIER_BIT |
                         GL_TEXTURE_FETCH_BARRIER_BIT)

@@ -55,13 +55,13 @@ class Project:
 
     def render( self, scene ):
 
-        self.proj.setVec2('u_resolution', scene.width, scene.height)
+        self.proj.setVec2('u_resolution', scene.tex_width, scene.tex_height)
 
         scene.forces_w.toGPU( 0, 0, GL_FALSE, 0, GL_READ_WRITE, GL_RGBA32F )
         scene.forces_r.bind(1)
         scene.pressure_r.bind(2)
 
-        self.proj((scene.width + 16 - 1) // 16, (scene.height + 16 - 1) // 16, 1)
+        self.proj((scene.tex_width + 16 - 1) // 16, (scene.tex_height + 16 - 1) // 16, 1)
 
         glMemoryBarrier(GL_SHADER_IMAGE_ACCESS_BARRIER_BIT |
                         GL_TEXTURE_FETCH_BARRIER_BIT)

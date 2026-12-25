@@ -62,7 +62,7 @@ class Pressure:
         alpha = -1.
         rBeta = .25
 
-        self.press.setVec2('u_resolution', scene.width, scene.height)
+        self.press.setVec2('u_resolution', scene.tex_width, scene.tex_height)
         self.press.setFloat('alpha', alpha)
         self.press.setFloat('rBeta', rBeta)
         self.press.setFloat('time', scene.dt)
@@ -73,7 +73,7 @@ class Pressure:
             scene.pressure_r.bind(1)
             scene.divergence.bind(2)
 
-            self.press((scene.width + 16 - 1) // 16, (scene.height + 16 - 1) // 16, 1)
+            self.press((scene.tex_width + 16 - 1) // 16, (scene.tex_height + 16 - 1) // 16, 1)
 
             glMemoryBarrier(GL_SHADER_IMAGE_ACCESS_BARRIER_BIT |
                             GL_TEXTURE_FETCH_BARRIER_BIT)

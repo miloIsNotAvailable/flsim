@@ -32,6 +32,26 @@ class Texture:
         glActiveTexture(GL_TEXTURE0 + unit)
         glBindTexture(GL_TEXTURE_2D, self.texture)
 
+    def resize(self, width, height):
+        self.width = width
+        self.height = height
+
+        glBindTexture(GL_TEXTURE_2D, self.texture)
+
+        glTexImage2D(
+            GL_TEXTURE_2D,
+            0,
+            GL_RGBA32F,
+            width,
+            height,
+            0,
+            GL_RGBA,
+            GL_FLOAT,
+            None
+        )
+
+        glBindTexture(GL_TEXTURE_2D, 0)
+
     def toGPU( self, unit, level, layered, layer, access, format ):
         glBindImageTexture(
             unit,
@@ -44,6 +64,9 @@ class Texture:
         )
 
     def copy_from(self, source):
+        copy_width = min(self.width, source.width)
+        copy_height = min(self.height, source.height)
+
         glCopyImageSubData(
             source.id(),
             GL_TEXTURE_2D,
@@ -55,8 +78,8 @@ class Texture:
             0,
             0, 0, 0,
 
-            self.width,
-            self.height,
+            copy_width,
+            copy_height,
             1
         )
 

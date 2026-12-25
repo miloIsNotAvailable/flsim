@@ -33,13 +33,14 @@ class GLFW:
         self.time = glfw.get_time()
         self.frame = 0
 
-    def update(self):
+    def update(self, window, width, height):
         pass
 
     def render(self):
         pass
 
     def loop(self):
+        glfw.set_window_size_callback(self.window, self.update)
         while self.running and not glfw.window_should_close(self.window):
 
             now = glfw.get_time()
@@ -48,7 +49,7 @@ class GLFW:
 
             glfw.poll_events()
 
-            self.update()
+            # self.update()
             self.render()
 
             glfw.swap_buffers(self.window)

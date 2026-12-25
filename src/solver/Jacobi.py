@@ -84,8 +84,8 @@ class Jacobi:
         self.rBeta = rBeta
 
         self.original = Texture(
-            scene.width,
-            scene.height,
+            scene.tex_width,
+            scene.tex_height,
             GL_RGBA32F
         )
 
@@ -98,10 +98,14 @@ class Jacobi:
 
         # print( alpha )
 
-        self.jac.setVec2('u_resolution', scene.width, scene.height)
+        self.jac.setVec2('u_resolution', scene.tex_width, scene.tex_height)
         self.jac.setFloat('alpha', alpha)
         self.jac.setFloat('rBeta', rBeta)
         self.jac.setFloat('time', scene.dt)
+
+        if (self.original.width != scene.tex_width or
+            self.original.height != scene.tex_height):
+            self.original.resize(scene.tex_width, scene.tex_height)
 
         self.original.copy_from(scene.forces_r)
 
@@ -111,7 +115,7 @@ class Jacobi:
             scene.forces_r.bind(1)
             self.original.bind(2)
 
-            self.jac((scene.width + 16 - 1) // 16, (scene.height + 16 - 1) // 16, 1)
+            self.jac((scene.tex_width + 16 - 1) // 16, (scene.tex_height + 16 - 1) // 16, 1)
 
             glMemoryBarrier(GL_SHADER_IMAGE_ACCESS_BARRIER_BIT |
                             GL_TEXTURE_FETCH_BARRIER_BIT)

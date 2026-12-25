@@ -57,9 +57,10 @@ frag_shader = '''
 
 out vec4 FragColor;
 uniform sampler2D uVelocity;
+uniform vec2 u_resolution;
 
 void main() {
-    vec2 uv = gl_FragCoord.xy / vec2(textureSize(uVelocity, 0));
+    vec2 uv = gl_FragCoord.xy  / u_resolution;
 
     vec4 gradient = texture(uVelocity, uv);
 
@@ -80,18 +81,20 @@ class Scene( GLFW ):
         self.mouse_pressed = False
         self.mouse_right_pressed = False
 
-        self.dye_r = Texture( self.width, self.height )
-        self.dye_w = Texture( self.width, self.height )
+        self.tex_width = int(self.width * .8)
+        self.tex_height = int(self.height * .8)
+
+
+        self.dye_r = Texture( self.tex_width, self.tex_height )
+        self.dye_w = Texture( self.tex_width, self.tex_height )
         
-        self.forces_r = Texture( self.width, self.height )
-        self.forces_w = Texture( self.width, self.height )
+        self.forces_r = Texture( self.tex_width, self.tex_height )
+        self.forces_w = Texture( self.tex_width, self.tex_height )
 
-        self.pressure_r = Texture( self.width, self.height )
-        self.pressure_w = Texture( self.width, self.height )
+        self.pressure_r = Texture( self.tex_width, self.tex_height )
+        self.pressure_w = Texture( self.tex_width, self.tex_height )
         
-        self.divergence = Texture( self.width, self.height )
-
-
+        self.divergence = Texture( self.tex_width, self.tex_height )
 
         self.program = Program()
         self.program.attach(compileShader(vertex_shader, GL_VERTEX_SHADER))
@@ -130,19 +133,42 @@ class Scene( GLFW ):
     def on_render(self, fn):
         self._render_fns.append(fn)
         return fn
+
+    def update( self, window, width, height ):
+        self.width = width
+        self.height = height
+
+        self.tex_width = int(width * .9)
+        self.tex_height = int(height * .9)
+
+        glViewport(0, 0, width, height)
+
+        self.dye_r.resize( self.tex_width, self.tex_height ) 
+        self.dye_w.resize( self.tex_width, self.tex_height ) 
+        self.forces_r.resize( self.tex_width, self.tex_height ) 
+        self.forces_w.resize( self.tex_width, self.tex_height ) 
+        self.divergence.resize( self.tex_width, self.tex_height ) 
+        self.pressure_r.resize( self.tex_width, self.tex_height ) 
+        self.pressure_w.resize( self.tex_width, self.tex_height ) 
+
+        # glViewport(0, 0, width, height)
     
     def render(self):
         self._update_mouse()
+        # glViewport(0, 0, self.tex_width, self.tex_height)
 
+        glViewport(0, 0, self.tex_width, self.tex_height)
         for fn in self._render_fns:
             fn(self)
 
+
         glViewport(0, 0, self.width, self.height)
-
-        self.dye_r.bind(0)
+        glClear(GL_COLOR_BUFFER_BIT)
         # scene.forces_r.bind(0)
-
+        self.program.setVec2('u_resolution', scene.width, scene.height)
         self.program.use()
+        self.dye_r.bind(0)
+
         glDrawArrays(GL_TRIANGLES, 0, 6)
 
 shader = '''
@@ -223,14 +249,14 @@ a((len(inpData) + 64 - 1) // 64, 1, 1)
 outs = inpVals.toCPU(dtype=np.float32)
 print(outs)
 
-AdvectDye( scene )
 Advect( scene )
-Jacobi( scene, .1, 1. )
+Jacobi( scene, 10.1, 1. )
 Splat( .05, scene )
 Divergence( scene )
 Pressure( scene )
 Project( scene )
 
+AdvectDye( scene )
 
 # @scene.on_render
 # def draw(scene):

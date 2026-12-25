@@ -59,6 +59,8 @@ void main() {
     m_uv.y = 1. - m_uv.y;
     m_uv = 2. * m_uv - 1.;
 
+    m_uv.x *= u_resolution.x / u_resolution.y;
+
     vec2 d = st - m_uv;
     float acc = exp( -dot( d, d ) / (radius * radius) );
 
@@ -71,16 +73,16 @@ class Splat:
         self.radius = radius
         self.scene = scene
 
-        self.program = Program()
-        self.program.attach(compileShader(vertex_shader, GL_VERTEX_SHADER))
-        self.program.attach(compileShader(fragment_shader, GL_FRAGMENT_SHADER))
-        self.program.link()
+        # self.program = Program()
+        # self.program.attach(compileShader(vertex_shader, GL_VERTEX_SHADER))
+        # self.program.attach(compileShader(fragment_shader, GL_FRAGMENT_SHADER))
+        # self.program.link()
 
-        self.read = Texture( scene.width, scene.height )
-        self.write = Texture( scene.width, scene.height )
+        # self.read = Texture( scene.width, scene.height )
+        # self.write = Texture( scene.width, scene.height )
 
-        self.fbo_read = Framebuffer( self.read )
-        self.fbo_write = Framebuffer( self.write )
+        # self.fbo_read = Framebuffer( self.read )
+        # self.fbo_write = Framebuffer( self.write )
 
         self.splat = DispatchCompute( compute_splat )
 
@@ -110,15 +112,18 @@ class Splat:
 
             x, y = scene.mouse_pos
 
+            sim_x = x * scene.tex_width / scene.width
+            sim_y = y * scene.tex_height / scene.height
+
             self.inpVals.toGPU(0)
 
-            self.splat.setVec2('u_resolution', scene.width, scene.height)
-            self.splat.setVec2('u_mouse', x, y)
+            self.splat.setVec2('u_resolution', scene.tex_width, scene.tex_height)
+            self.splat.setVec2('u_mouse', sim_x, sim_y)
             self.splat.setFloat('radius', self.radius)
 
             groups = (
-                (scene.width + 15) // 16,
-                (scene.height + 15) // 16,
+                (scene.tex_width + 15) // 16,
+                (scene.tex_height + 15) // 16,
                 1
             )
 
@@ -142,7 +147,7 @@ class Splat:
             # Dye splat
             if scene.mouse_right_pressed:
                 self.splat.setFloat('time', 1.)
-                self.splat.setVec3('color', 1., 1., 1.)
+                self.splat.setVec3('color', 0.4, 0.4, 1.)
 
                 scene.dye_r.toGPU(0, 0, GL_FALSE, 0, GL_READ_WRITE, GL_RGBA32F)
                 scene.dye_w.toGPU(1, 0, GL_FALSE, 0, GL_READ_WRITE, GL_RGBA32F)

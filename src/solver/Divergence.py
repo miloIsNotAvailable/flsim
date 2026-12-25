@@ -57,12 +57,12 @@ class Divergence:
 
     def render( self, scene ):
 
-        self.div.setVec2('u_resolution', scene.width, scene.height)
+        self.div.setVec2('u_resolution',scene.tex_width, scene.tex_height)
 
         scene.divergence.toGPU( 0, 0, GL_FALSE, 0, GL_READ_WRITE, GL_RGBA32F )
         scene.forces_r.bind(1)
 
-        self.div((scene.width + 16 - 1) // 16, (scene.height + 16 - 1) // 16, 1)
+        self.div((scene.tex_width + 16 - 1) // 16, (scene.tex_height + 16 - 1) // 16, 1)
 
         glMemoryBarrier(GL_SHADER_IMAGE_ACCESS_BARRIER_BIT |
                         GL_TEXTURE_FETCH_BARRIER_BIT)
