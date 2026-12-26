@@ -41,7 +41,7 @@ class Texture:
         glTexImage2D(
             GL_TEXTURE_2D,
             0,
-            GL_RGBA32F,
+            GL_RGBA16F,
             width,
             height,
             0,

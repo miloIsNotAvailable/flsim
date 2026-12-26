@@ -111,7 +111,7 @@ class Jacobi:
 
         for i in range( 30 ):
 
-            scene.forces_w.toGPU( 0, 0, GL_FALSE, 0, GL_READ_WRITE, GL_RGBA32F )
+            scene.forces_w.toGPU( 0, 0, GL_FALSE, 0, GL_READ_WRITE, GL_RGBA16F )
             scene.forces_r.bind(1)
             self.original.bind(2)
 

@@ -12,6 +12,7 @@ from src.solver.Jacobi import Jacobi
 from src.solver.Divergence import Divergence
 from src.solver.Pressure import Pressure
 from src.solver.Project import Project
+from src.solver.Neumann import Neumann
 
 from src.engine.Texture import Texture
 
@@ -83,7 +84,6 @@ class Scene( GLFW ):
 
         self.tex_width = 512
         self.tex_height = 512
-
 
         self.dye_r = Texture( self.tex_width, self.tex_height )
         self.dye_w = Texture( self.tex_width, self.tex_height )
@@ -250,11 +250,13 @@ outs = inpVals.toCPU(dtype=np.float32)
 print(outs)
 
 Advect( scene )
-Jacobi( scene, 10.1, 1. )
+Jacobi( scene, 100.1, 1. )
 Splat( .05, scene )
 Divergence( scene )
 Pressure( scene )
 Project( scene )
+Neumann( scene, boundary=0 )
+# Neumann( scene, boundary=1 )
 
 AdvectDye( scene )
 
