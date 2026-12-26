@@ -40,6 +40,7 @@ uniform vec2 u_mouse;
 uniform vec3 color;
 uniform float radius;
 uniform float time;
+uniform float u_aspect;
 
 void main() {
     ivec2 pixel = ivec2(gl_GlobalInvocationID.xy);
@@ -53,17 +54,19 @@ void main() {
     vec2 st = (vec2(pixel) + 0.5) / u_resolution;
 
     st = 2.0 * st - 1.0;
-    st.x *= u_resolution.x / u_resolution.y;
-
+    // st.x *= u_resolution.x / u_resolution.y;
+    st.x *= u_aspect;
+    
     vec2 m_uv = u_mouse / u_resolution.xy;
     m_uv.y = 1. - m_uv.y;
     m_uv = 2. * m_uv - 1.;
 
-    m_uv.x *= u_resolution.x / u_resolution.y;
+    // m_uv.x *= u_resolution.x / u_resolution.y;
+    m_uv.x *= u_aspect;
 
     vec2 d = st - m_uv;
     float acc = exp( -dot( d, d ) / (radius * radius) );
-
+    
     imageStore(uVelocityWrite, pixel, vec4( velocity.xyz + time * color * acc, 1. ));
 }
 '''
@@ -120,6 +123,12 @@ class Splat:
             self.splat.setVec2('u_resolution', scene.tex_width, scene.tex_height)
             self.splat.setVec2('u_mouse', sim_x, sim_y)
             self.splat.setFloat('radius', self.radius)
+
+            self.splat.setFloat(
+                'u_aspect',
+                scene.width / scene.height
+            )
+
 
             groups = (
                 (scene.tex_width + 15) // 16,

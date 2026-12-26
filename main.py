@@ -81,8 +81,8 @@ class Scene( GLFW ):
         self.mouse_pressed = False
         self.mouse_right_pressed = False
 
-        self.tex_width = int(self.width * .8)
-        self.tex_height = int(self.height * .8)
+        self.tex_width = 512
+        self.tex_height = 512
 
 
         self.dye_r = Texture( self.tex_width, self.tex_height )
@@ -138,18 +138,18 @@ class Scene( GLFW ):
         self.width = width
         self.height = height
 
-        self.tex_width = int(width * .9)
-        self.tex_height = int(height * .9)
+        # self.tex_width = 512
+        # self.tex_height = 512
 
-        glViewport(0, 0, width, height)
+        # glViewport(0, 0, width, height)
 
-        self.dye_r.resize( self.tex_width, self.tex_height ) 
-        self.dye_w.resize( self.tex_width, self.tex_height ) 
-        self.forces_r.resize( self.tex_width, self.tex_height ) 
-        self.forces_w.resize( self.tex_width, self.tex_height ) 
-        self.divergence.resize( self.tex_width, self.tex_height ) 
-        self.pressure_r.resize( self.tex_width, self.tex_height ) 
-        self.pressure_w.resize( self.tex_width, self.tex_height ) 
+        # self.dye_r.resize( self.tex_width, self.tex_height ) 
+        # self.dye_w.resize( self.tex_width, self.tex_height ) 
+        # self.forces_r.resize( self.tex_width, self.tex_height ) 
+        # self.forces_w.resize( self.tex_width, self.tex_height ) 
+        # self.divergence.resize( self.tex_width, self.tex_height ) 
+        # self.pressure_r.resize( self.tex_width, self.tex_height ) 
+        # self.pressure_w.resize( self.tex_width, self.tex_height ) 
 
         # glViewport(0, 0, width, height)
     
