@@ -152,7 +152,7 @@ class Pressure:
             alpha=-(self.x**2),
             rBeta=.25
         )
-
+  
 class DiffuseDye:
     def __init__(self, scene, alpha):
         self.solver = Jacobi(iterations=40)

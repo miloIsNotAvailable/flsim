@@ -12,7 +12,7 @@ from src.solver.Jacobi import DiffuseVelocity, Pressure, DiffuseDye
 from src.solver.Divergence import Divergence
 # from src.solver.Pressure import Pressure
 from src.solver.Project import Project
-from src.solver.Neumann import Neumann
+from src.solver.Neumann import NeumannPressure, NeumannVelocity
 
 from src.engine.Texture import Texture
 
@@ -82,8 +82,8 @@ class Scene( GLFW ):
         self.mouse_pressed = False
         self.mouse_right_pressed = False
 
-        self.tex_width = 512
-        self.tex_height = 512
+        self.tex_width = 700
+        self.tex_height = 700
 
         self.dye_r = Texture( self.tex_width, self.tex_height )
         self.dye_w = Texture( self.tex_width, self.tex_height )
@@ -250,14 +250,13 @@ outs = inpVals.toCPU(dtype=np.float32)
 print(outs)
 
 AdvectVelocity( scene )
-DiffuseVelocity( scene, kappa=100.01 )
+DiffuseVelocity( scene, kappa=10.01 )
+NeumannVelocity( scene )
 MouseSplat( scene, .05, color=[.4, .4, 1.] )
 Divergence( scene )
 Pressure( scene, x=1. )
+NeumannPressure( scene )
 Project( scene )
-Neumann( scene, boundary=0 )
-# Neumann( scene, boundary=1 )
-
 AdvectDye( scene )
 # DiffuseDye( scene, 1. )
 

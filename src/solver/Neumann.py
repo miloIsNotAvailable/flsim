@@ -65,46 +65,63 @@ void main() {
 '''
 
 class Neumann:
-    def __init__( self, scene, boundary ):
-        self.scene = scene
-        self.boundary = boundary
+    def __init__(self):
+        self.bound = DispatchCompute(compute_boundary)
 
-        self.bound = DispatchCompute( compute_boundary )
+    def apply(self, scene, texture_read, texture_write, scale):
 
-        scene.on_render(self.render)
+        self.bound.setVec2(
+            'u_resolution',
+            scene.tex_width,
+            scene.tex_height
+        )
+
+        self.bound.setFloat('scale', scale)
+
+        texture_write.toGPU(
+            0, 0, GL_FALSE, 0,
+            GL_WRITE_ONLY, GL_RGBA32F
+        )
+
+        texture_read.bind(1)
+
+        self.bound(
+            (scene.tex_width + 15) // 16,
+            (scene.tex_height + 15) // 16,
+            1
+        )
+
+        glMemoryBarrier(
+            GL_SHADER_IMAGE_ACCESS_BARRIER_BIT |
+            GL_TEXTURE_FETCH_BARRIER_BIT
+        )
+
+        return texture_write, texture_read
+
+class NeumannVelocity:
+    def __init__( self, scene ):
+        self.boundary = Neumann()
+
+        scene.on_render( self.render )
 
     def render( self, scene ):
+        scene.forces_r, scene.forces_w = self.boundary.apply(
+            scene,
+            scene.forces_r,
+            scene.forces_w,
+            scale=-1.0
+        )
 
-        # for b in ( 0, 3 ):
+class NeumannPressure:
+    def __init__( self, scene ):
+        self.boundary = Neumann()
 
-        self.bound.setVec2('u_resolution', scene.tex_width, scene.tex_height)
-        # self.bound.setInt('boundary', b)
-        
-        self.bound.setFloat('scale', -1.)
+        scene.on_render( self.render )
 
-        scene.forces_w.toGPU( 0, 0, GL_FALSE, 0, GL_READ_WRITE, GL_RGBA32F )
-        scene.forces_r.bind(1)
-
-        self.bound((scene.tex_width + 16 - 1) // 16, (scene.tex_height + 16 - 1) // 16, 1)
-
-        glMemoryBarrier(GL_SHADER_IMAGE_ACCESS_BARRIER_BIT |
-                        GL_TEXTURE_FETCH_BARRIER_BIT)
-
-        scene.forces_r, scene.forces_w = scene.forces_w, scene.forces_r
-
-        self.bound.setVec2('u_resolution', scene.tex_width, scene.tex_height)
-        # self.bound.setInt('boundary', b)
-        
-        self.bound.setFloat('scale', 1.)
-
-        scene.pressure_w.toGPU( 0, 0, GL_FALSE, 0, GL_READ_WRITE, GL_RGBA32F )
-        scene.pressure_r.bind(1)
-
-        self.bound((scene.tex_width + 16 - 1) // 16, (scene.tex_height + 16 - 1) // 16, 1)
-
-        glMemoryBarrier(GL_SHADER_IMAGE_ACCESS_BARRIER_BIT |
-                        GL_TEXTURE_FETCH_BARRIER_BIT)
-
-        scene.pressure_r, scene.pressure_w = scene.pressure_w, scene.pressure_r
-
-        
+    def render( self, scene ):
+        scene.pressure_r, scene.pressure_w = self.boundary.apply(
+            scene,
+            scene.pressure_r,
+            scene.pressure_w,
+            scale=1.0
+        )
