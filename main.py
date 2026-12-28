@@ -8,7 +8,7 @@ from src.engine.Array import VArray
 
 from src.solver.Splat import Splat
 from src.solver.Advect import Advect, AdvectDye
-from src.solver.Jacobi import Jacobi
+from src.solver.Jacobi import Jacobi, JacobiDye
 from src.solver.Divergence import Divergence
 from src.solver.Pressure import Pressure
 from src.solver.Project import Project
@@ -250,15 +250,16 @@ outs = inpVals.toCPU(dtype=np.float32)
 print(outs)
 
 Advect( scene )
-Jacobi( scene, 100.1, 1. )
+Jacobi( scene, .01, 1. )
 Splat( .05, scene )
 Divergence( scene )
-Pressure( scene )
+Pressure( scene, x=1. )
 Project( scene )
 Neumann( scene, boundary=0 )
 # Neumann( scene, boundary=1 )
 
 AdvectDye( scene )
+# JacobiDye( scene, .1, 1. )
 
 # @scene.on_render
 # def draw(scene):

@@ -1,5 +1,6 @@
 from OpenGL.GL import *
 from src.engine.Program import DispatchCompute
+from src.engine.Texture import Texture
 
 compute_pressure = '''
 #version 430 core
@@ -17,16 +18,23 @@ uniform float alpha;
 uniform float rBeta;
 uniform float time;
 
-vec4 jacobi(vec2 coords,
+vec4 jacobi(ivec2 coords,
               sampler2D x,
               sampler2D b,
               vec2 tsize)
 {
-    vec4 xL = texture(x, coords - vec2(1., 0.) * tsize);
-    vec4 xR = texture(x, coords + vec2(1., 0.) * tsize);
-    vec4 xB = texture(x, coords - vec2(0., 1.) * tsize);
-    vec4 xT = texture(x, coords + vec2(0., 1.) * tsize);
-    vec4 bC = texture(b, coords);
+    ivec2 size = textureSize(x, 0);
+
+    ivec2 L = clamp(coords + ivec2(-1, 0), ivec2(0), size - 1);
+    ivec2 R = clamp(coords + ivec2( 1, 0), ivec2(0), size - 1);
+    ivec2 B = clamp(coords + ivec2( 0,-1), ivec2(0), size - 1);
+    ivec2 T = clamp(coords + ivec2( 0, 1), ivec2(0), size - 1);
+
+    vec4 xL = texelFetch(x, L, 0);
+    vec4 xR = texelFetch(x, R, 0);
+    vec4 xB = texelFetch(x, B, 0);
+    vec4 xT = texelFetch(x, T, 0);
+    vec4 bC = texelFetch(b, coords, 0);
 
     vec4 xNew = (xL + xR + xB + xT + alpha * bC) * rBeta;
 
@@ -43,35 +51,42 @@ void main() {
         return;
 
     vec2 uv = (vec2(pixel) + 0.5) / u_resolution;
-    vec4 xNew = jacobi( uv, xTexture, bTexture, 1./u_resolution );
+    vec4 xNew = jacobi( pixel, xTexture, bTexture, 1./u_resolution );
     
     imageStore(substanceOut, pixel, xNew);
 }
 '''
 
 class Pressure:
-    def __init__( self, scene ):
+    def __init__( self, scene, x=1. ):
         self.scene = scene
+        self.x = x
 
         self.press = DispatchCompute( compute_pressure )
-        
+        self.solve_r = Texture( scene.tex_width, scene.tex_height )
+
+        self.press.setVec2('u_resolution', scene.tex_width, scene.tex_height)
+        self.press.setFloat('alpha', -(self.x ** 2))
+        self.press.setFloat('rBeta', .25)
+        self.press.setFloat('time', scene.dt)
+
+
         scene.on_render(self.render)
 
     def render( self, scene ):
 
-        alpha = -1.
+        alpha = -(self.x ** 2)
         rBeta = .25
 
-        self.press.setVec2('u_resolution', scene.tex_width, scene.tex_height)
-        self.press.setFloat('alpha', alpha)
-        self.press.setFloat('rBeta', rBeta)
-        self.press.setFloat('time', scene.dt)
+        scene.pressure_r.clear()
+        scene.pressure_w.clear()
 
-        for i in range( 30 ):
+        scene.divergence.bind(2)
+
+        for i in range( 50 ):
 
             scene.pressure_w.toGPU( 0, 0, GL_FALSE, 0, GL_READ_WRITE, GL_RGBA32F )
             scene.pressure_r.bind(1)
-            scene.divergence.bind(2)
 
             self.press((scene.tex_width + 16 - 1) // 16, (scene.tex_height + 16 - 1) // 16, 1)
 

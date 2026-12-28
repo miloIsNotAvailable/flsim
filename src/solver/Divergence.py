@@ -14,6 +14,7 @@ layout(rgba32f, binding = 0) uniform image2D divOut;
 layout(binding = 1) uniform sampler2D wTexture;
 
 uniform vec2 u_resolution;
+uniform vec2 u_simResolution;
 
 float divergence(vec2 coords,
                   vec2 tsize,
@@ -26,7 +27,7 @@ float divergence(vec2 coords,
     
     float div = 0.5 * (
         (wR.x - wL.x) +
-        (wT.y - wB.y)
+        (wT.y - wB.y) 
     );
 
   return div;
@@ -52,12 +53,12 @@ class Divergence:
         self.scene = scene
 
         self.div = DispatchCompute( compute_divergence )
+        self.div.setVec2('u_resolution',scene.tex_width, scene.tex_height)
+        self.div.setVec2('u_simResolution',scene.width, scene.height)
 
         scene.on_render(self.render)
 
     def render( self, scene ):
-
-        self.div.setVec2('u_resolution',scene.tex_width, scene.tex_height)
 
         scene.divergence.toGPU( 0, 0, GL_FALSE, 0, GL_READ_WRITE, GL_RGBA32F )
         scene.forces_r.bind(1)

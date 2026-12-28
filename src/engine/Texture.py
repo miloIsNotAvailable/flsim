@@ -63,6 +63,17 @@ class Texture:
             format
         )
 
+    def clear( self, val=[0., 0., 0., 0.] ):
+        zero = np.array(val, dtype=np.float32)
+
+        glClearTexImage(
+            self.id(),
+            0,
+            GL_RGBA,
+            GL_FLOAT,
+            zero
+        )
+
     def copy_from(self, source):
         copy_width = min(self.width, source.width)
         copy_height = min(self.height, source.height)

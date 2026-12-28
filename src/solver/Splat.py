@@ -141,8 +141,8 @@ class Splat:
                 self.splat.setFloat('time', scene.dt)
                 self.splat.setVec3('color', F[0], F[1], 0.)
 
-                scene.forces_r.toGPU(0, 0, GL_FALSE, 0, GL_READ_WRITE, GL_RGBA32F)
-                scene.forces_w.toGPU(1, 0, GL_FALSE, 0, GL_READ_WRITE, GL_RGBA32F)
+                scene.forces_r.toGPU(0, 0, GL_FALSE, 0, GL_READ_ONLY, GL_RGBA32F)
+                scene.forces_w.toGPU(1, 0, GL_FALSE, 0, GL_WRITE_ONLY, GL_RGBA32F)
 
                 self.splat(*groups)
 

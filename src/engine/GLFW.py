@@ -24,6 +24,8 @@ class GLFW:
             raise RuntimeError("Window creation failed")
 
         glfw.make_context_current(self.window)
+        # V-Sync :DD
+        glfw.swap_interval(1)
 
         print("OpenGL:", glGetString(GL_VERSION).decode())
         print("GLSL:", glGetString(GL_SHADING_LANGUAGE_VERSION).decode())

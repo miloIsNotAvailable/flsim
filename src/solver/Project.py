@@ -12,8 +12,9 @@ layout(binding = 1) uniform sampler2D wTexture;
 layout(binding = 2) uniform sampler2D pTexture;
 
 uniform vec2 u_resolution;
+uniform vec2 u_simResolution;
 
-vec4 divergence(vec2 coords,
+vec4 projection(vec2 coords,
                   vec2 tsize,
                   sampler2D w,
                   sampler2D p)
@@ -39,7 +40,7 @@ void main() {
         return;
 
     vec2 uv = (vec2(pixel) + 0.5) / u_resolution;
-    vec4 uNew = divergence( uv, 1./u_resolution, wTexture, pTexture );
+    vec4 uNew = projection( uv, 1./u_resolution, wTexture, pTexture );
     
     imageStore(velOut, pixel, uNew);
 }
@@ -51,11 +52,12 @@ class Project:
 
         self.proj = DispatchCompute( compute_project )
 
+        self.proj.setVec2('u_resolution', scene.tex_width, scene.tex_height)
+        self.proj.setVec2('u_simResolution', scene.width, scene.height)
+
         scene.on_render(self.render)
 
     def render( self, scene ):
-
-        self.proj.setVec2('u_resolution', scene.tex_width, scene.tex_height)
 
         scene.forces_w.toGPU( 0, 0, GL_FALSE, 0, GL_READ_WRITE, GL_RGBA32F )
         scene.forces_r.bind(1)

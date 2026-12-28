@@ -119,12 +119,12 @@ class Advect:
         # self.program.link()
 
         self.adv = DispatchCompute( compute_advect )
+        self.adv.setVec2('u_resolution', scene.tex_width, scene.tex_height)
 
         scene.on_render(self.render)
 
     def render( self, scene ):
 
-        self.adv.setVec2('u_resolution', scene.tex_width, scene.tex_height)
         self.adv.setFloat('time', scene.dt)
         self.adv.setFloat('decay', 0.)
 
@@ -156,12 +156,12 @@ class AdvectDye:
         # self.program.link()
 
         self.adv = DispatchCompute( compute_advect )
+        self.adv.setVec2('u_resolution', scene.tex_width, scene.tex_height)
 
         scene.on_render(self.render)
 
     def render( self, scene ):
 
-        self.adv.setVec2('u_resolution', scene.tex_width, scene.tex_height)
         self.adv.setFloat('time', scene.dt)
         self.adv.setFloat('decay', 0.)
         scene.dye_w.toGPU( 0, 0, GL_FALSE, 0, GL_READ_WRITE, GL_RGBA32F )
