@@ -8,25 +8,6 @@ from src.engine.Buffer import Buffer
 from src.engine.Texture import Texture
 from src.engine.Framebuffer import Framebuffer
 
-fragment_shader = '''
-#version 430 core
-
-out vec4 FragColor;
-uniform sampler2D uVelocity;
-
-void main() {
-    vec2 uv = gl_FragCoord.xy / vec2(textureSize(uVelocity, 0));
-
-    vec2 gradient = texture(uVelocity, uv).xy;
-
-    FragColor = vec4(
-        gradient,
-        0.0,
-        1.0
-    );
-}
-'''
-
 compute_advect = '''
 #version 430 core
 
@@ -113,25 +94,20 @@ class Advect:
     def __init__( self, scene ):
         self.scene = scene
 
-        # self.program = Program()
-        # self.program.attach(compileShader(vertex_shader, GL_VERTEX_SHADER))
-        # self.program.attach(compileShader(fragment_shader, GL_FRAGMENT_SHADER))
-        # self.program.link()
-
         self.adv = DispatchCompute( compute_advect )
         self.adv.setVec2('u_resolution', scene.tex_width, scene.tex_height)
 
-        scene.on_render(self.render)
+        # scene.on_render(self.render)
 
-    def render( self, scene ):
+    def solve( self,  scene, src, dest, vel, decay=0. ):
 
         self.adv.setFloat('time', scene.dt)
-        self.adv.setFloat('decay', 0.)
+        self.adv.setFloat('decay', decay)
 
-        scene.forces_w.toGPU(0, 0, GL_FALSE, 0, GL_READ_WRITE, GL_RGBA32F)
+        dest.toGPU(0, 0, GL_FALSE, 0, GL_READ_WRITE, GL_RGBA32F)
 
-        scene.forces_r.bind(1)
-        scene.forces_r.bind(2)
+        src.bind(1)
+        vel.bind(2)
 
         self.adv(
             (scene.tex_width + 16 - 1) // 16,
@@ -144,41 +120,25 @@ class Advect:
             GL_TEXTURE_FETCH_BARRIER_BIT
         )
 
-        scene.forces_r, scene.forces_w = scene.forces_w, scene.forces_r
+        return dest, src
+        # scene.forces_r, scene.forces_w = scene.forces_w, scene.forces_r
 
-class AdvectDye:
-    def __init__( self, scene ):
-        self.scene = scene
-
-        # self.program = Program()
-        # self.program.attach(compileShader(vertex_shader, GL_VERTEX_SHADER))
-        # self.program.attach(compileShader(fragment_shader, GL_FRAGMENT_SHADER))
-        # self.program.link()
-
-        self.adv = DispatchCompute( compute_advect )
-        self.adv.setVec2('u_resolution', scene.tex_width, scene.tex_height)
+class AdvectVelocity:
+    def __init__( self, scene, decay=0. ):
+        self.advect = Advect( scene )
+        self.decay = decay
 
         scene.on_render(self.render)
-
-    def render( self, scene ):
-
-        self.adv.setFloat('time', scene.dt)
-        self.adv.setFloat('decay', 0.)
-        scene.dye_w.toGPU( 0, 0, GL_FALSE, 0, GL_READ_WRITE, GL_RGBA32F )
-
-        scene.dye_r.bind(1)
-        scene.forces_r.bind(2)
-
-        self.adv((scene.tex_width + 16 - 1) // 16, (scene.tex_height + 16 - 1) // 16, 1)
-
-        glMemoryBarrier(GL_SHADER_IMAGE_ACCESS_BARRIER_BIT |
-                        GL_TEXTURE_FETCH_BARRIER_BIT)
-
-        # self.read, self.write = self.write, self.read
-        scene.dye_r, scene.dye_w = scene.dye_w, scene.dye_r
-
-        # outs = self.inpVals.toCPU(dtype=np.float32)
-        # print(outs)
-        # print( self.read.toCPU() )
-
         
+    def render( self, scene ):
+        scene.forces_r, scene.forces_w = self.advect.solve( scene, scene.forces_r, scene.forces_w, scene.forces_r, self.decay )
+
+class AdvectDye:
+    def __init__( self, scene, decay=0. ):
+        self.advect = Advect( scene )
+        self.decay = decay
+
+        scene.on_render(self.render)
+        
+    def render( self, scene ):
+        scene.dye_r, scene.dye_w = self.advect.solve( scene, scene.dye_r, scene.dye_w, scene.forces_r, self.decay )

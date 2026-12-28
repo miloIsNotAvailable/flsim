@@ -72,112 +72,96 @@ void main() {
 '''
 
 class Splat:
-    def __init__( self, radius, scene ):
+    def __init__(self, scene, radius):
         self.radius = radius
-        self.scene = scene
 
-        # self.program = Program()
-        # self.program.attach(compileShader(vertex_shader, GL_VERTEX_SHADER))
-        # self.program.attach(compileShader(fragment_shader, GL_FRAGMENT_SHADER))
-        # self.program.link()
+        self.splat = DispatchCompute(compute_splat)
 
-        # self.read = Texture( scene.width, scene.height )
-        # self.write = Texture( scene.width, scene.height )
+    def apply(self, scene, src, dest, mouse, color, strength):
 
-        # self.fbo_read = Framebuffer( self.read )
-        # self.fbo_write = Framebuffer( self.write )
-
-        self.splat = DispatchCompute( compute_splat )
-
-        self.inpData = np.array([1., 2., 3., 4., 5.], dtype=np.float32)
-
-        self.inpVals = Buffer(
-            GL_SHADER_STORAGE_BUFFER,
-            self.inpData.nbytes,
-            self.inpData,
-            GL_DYNAMIC_COPY
+        self.splat.setVec2(
+            'u_resolution',
+            scene.tex_width,
+            scene.tex_height
         )
+
+        self.splat.setVec2('u_mouse', *mouse)
+        self.splat.setFloat('radius', self.radius)
+        self.splat.setFloat('time', strength)
+        self.splat.setVec3('color', *color)
+
+        self.splat.setFloat(
+            'u_aspect',
+            scene.width / scene.height
+        )
+
+        src.toGPU(
+            0, 0, GL_FALSE, 0,
+            GL_READ_ONLY, GL_RGBA32F
+        )
+
+        dest.toGPU(
+            1, 0, GL_FALSE, 0,
+            GL_WRITE_ONLY, GL_RGBA32F
+        )
+
+        self.splat(
+            (scene.tex_width + 15) // 16,
+            (scene.tex_height + 15) // 16,
+            1
+        )
+
+        glMemoryBarrier(
+            GL_SHADER_IMAGE_ACCESS_BARRIER_BIT |
+            GL_TEXTURE_FETCH_BARRIER_BIT
+        )
+
+        return dest, src
+
+class MouseSplat:
+    def __init__(self, scene, radius, color=[1., 1., 1.]):
+        self.splat = Splat(scene, radius)
+        self.color = color
 
         scene.on_render(self.render)
 
-    def render( self, scene ):
+    def render(self, scene):
 
-        if scene.mouse_pressed or scene.mouse_right_pressed:
+        if not (scene.mouse_pressed or scene.mouse_right_pressed):
+            return
 
-            F = np.array(scene.mouse_pos) - np.array(scene.mouse_prev)
-            F[1] *= -1.
+        F = (
+            np.array(scene.mouse_pos) -
+            np.array(scene.mouse_prev)
+        )
 
-            # length = np.linalg.norm(F)
-            # if length > 0.0:
-            #     F /= length
+        F[1] *= -1.
 
-            # F *= 0.3
+        x, y = scene.mouse_pos
 
-            x, y = scene.mouse_pos
+        mouse = (
+            x * scene.tex_width / scene.width,
+            y * scene.tex_height / scene.height
+        )
 
-            sim_x = x * scene.tex_width / scene.width
-            sim_y = y * scene.tex_height / scene.height
+        if scene.mouse_pressed:
 
-            self.inpVals.toGPU(0)
-
-            self.splat.setVec2('u_resolution', scene.tex_width, scene.tex_height)
-            self.splat.setVec2('u_mouse', sim_x, sim_y)
-            self.splat.setFloat('radius', self.radius)
-
-            self.splat.setFloat(
-                'u_aspect',
-                scene.width / scene.height
+            scene.forces_r, scene.forces_w = self.splat.apply(
+                scene,
+                scene.forces_r,
+                scene.forces_w,
+                mouse,
+                (F[0], F[1], 0.),
+                scene.dt
             )
 
+        if scene.mouse_right_pressed:
 
-            groups = (
-                (scene.tex_width + 15) // 16,
-                (scene.tex_height + 15) // 16,
-                1
+            scene.dye_r, scene.dye_w = self.splat.apply(
+                scene,
+                scene.dye_r,
+                scene.dye_w,
+                mouse,
+                self.color,
+                1.
             )
-
-            # Force splat
-            if scene.mouse_pressed:
-                self.splat.setFloat('time', scene.dt)
-                self.splat.setVec3('color', F[0], F[1], 0.)
-
-                scene.forces_r.toGPU(0, 0, GL_FALSE, 0, GL_READ_ONLY, GL_RGBA32F)
-                scene.forces_w.toGPU(1, 0, GL_FALSE, 0, GL_WRITE_ONLY, GL_RGBA32F)
-
-                self.splat(*groups)
-
-                glMemoryBarrier(
-                    GL_SHADER_IMAGE_ACCESS_BARRIER_BIT |
-                    GL_TEXTURE_FETCH_BARRIER_BIT
-                )
-
-                scene.forces_r, scene.forces_w = scene.forces_w, scene.forces_r
-
-            # Dye splat
-            if scene.mouse_right_pressed:
-                self.splat.setFloat('time', 1.)
-                self.splat.setVec3('color', 0.4, 0.4, 1.)
-
-                scene.dye_r.toGPU(0, 0, GL_FALSE, 0, GL_READ_WRITE, GL_RGBA32F)
-                scene.dye_w.toGPU(1, 0, GL_FALSE, 0, GL_READ_WRITE, GL_RGBA32F)
-
-                self.splat(*groups)
-
-                glMemoryBarrier(
-                    GL_SHADER_IMAGE_ACCESS_BARRIER_BIT |
-                    GL_TEXTURE_FETCH_BARRIER_BIT
-                )
-
-                scene.dye_r, scene.dye_w = scene.dye_w, scene.dye_r
-
-            # print( scene.forces_r.toCPU() )
-
-        # glViewport(0, 0, scene.width, scene.height)
-
-        # scene.dye_r.bind(0)
-        # # scene.forces_r.bind(0)
-
-        # self.program.use()
-        # glDrawArrays(GL_TRIANGLES, 0, 6)
-
-        

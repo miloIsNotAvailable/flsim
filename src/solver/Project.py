@@ -14,21 +14,28 @@ layout(binding = 2) uniform sampler2D pTexture;
 uniform vec2 u_resolution;
 uniform vec2 u_simResolution;
 
-vec4 projection(vec2 coords,
-                  vec2 tsize,
-                  sampler2D w,
-                  sampler2D p)
+vec4 projection(ivec2 pixel, sampler2D w, sampler2D p)
 {
-  vec4 pL = texture(p, coords - vec2(1., 0.) * tsize);
-  vec4 pR = texture(p, coords + vec2(1., 0.) * tsize);
-  vec4 pB = texture(p, coords - vec2(0., 1.) * tsize);
-  vec4 pT = texture(p, coords + vec2(0., 1.) * tsize);
-  
-  vec4 uNew = texture(w, coords);
+    ivec2 size = textureSize(p, 0);
 
-  uNew.xy -= vec2( pR.x - pL.x, pT.x - pB.x );
-  
-  return uNew;
+    ivec2 L = max(pixel + ivec2(-1, 0), ivec2(0));
+    ivec2 R = min(pixel + ivec2( 1, 0), size - 1);
+    ivec2 B = max(pixel + ivec2( 0,-1), ivec2(0));
+    ivec2 T = min(pixel + ivec2( 0, 1), size - 1);
+
+    float pL = texelFetch(p, L, 0).x;
+    float pR = texelFetch(p, R, 0).x;
+    float pB = texelFetch(p, B, 0).x;
+    float pT = texelFetch(p, T, 0).x;
+
+    vec4 velocity = texelFetch(w, pixel, 0);
+
+    velocity.xy -= 0.5 * vec2(
+        pR - pL,
+        pT - pB
+    );
+
+    return velocity;
 }
 
 void main() {
@@ -40,7 +47,7 @@ void main() {
         return;
 
     vec2 uv = (vec2(pixel) + 0.5) / u_resolution;
-    vec4 uNew = projection( uv, 1./u_resolution, wTexture, pTexture );
+    vec4 uNew = projection( pixel, wTexture, pTexture );
     
     imageStore(velOut, pixel, uNew);
 }

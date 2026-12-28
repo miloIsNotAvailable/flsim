@@ -28,7 +28,7 @@ float divergence(vec2 coords,
     float div = 0.5 * (
         (wR.x - wL.x) +
         (wT.y - wB.y) 
-    );
+    );  
 
   return div;
 }

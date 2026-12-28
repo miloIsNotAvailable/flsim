@@ -29,10 +29,17 @@ vec4 jacobi(ivec2 coords,
               sampler2D b,
               vec2 tsize)
 {
-    vec4 xL = texelFetch(x, coords + ivec2(-1, 0), 0);
-    vec4 xR = texelFetch(x, coords + ivec2( 1, 0), 0);
-    vec4 xB = texelFetch(x, coords + ivec2( 0,-1), 0);
-    vec4 xT = texelFetch(x, coords + ivec2( 0, 1), 0);
+    ivec2 size = textureSize(x, 0);
+
+    ivec2 L = max(coords + ivec2(-1, 0), ivec2(0));
+    ivec2 R = min(coords + ivec2( 1, 0), size - 1);
+    ivec2 B = max(coords + ivec2( 0,-1), ivec2(0));
+    ivec2 T = min(coords + ivec2( 0, 1), size - 1);
+
+    vec4 xL = texelFetch(x, L, 0);
+    vec4 xR = texelFetch(x, R, 0);
+    vec4 xB = texelFetch(x, B, 0);
+    vec4 xT = texelFetch(x, T, 0);
     vec4 bC = texelFetch(b, coords, 0);
 
     vec4 xNew = (xL + xR + xB + xT + alpha * bC) * rBeta;
@@ -57,100 +64,116 @@ void main() {
 '''
 
 class Jacobi:
-    def __init__( self, scene, alpha, rBeta ):
-        self.scene = scene
+    def __init__(self, iterations=40):
+        self.jac = DispatchCompute(compute_jacobi)
+        # self.alpha = alpha
+        self.iterations = iterations
 
-        self.jac = DispatchCompute( compute_jacobi )
-        self.alpha = alpha
-        self.rBeta = rBeta
+    def solve(self, scene, x_read, x_write, b, alpha, rBeta):
 
-        self.original = Texture(
+        # alpha = self.alpha ** 2 / scene.dt
+        # rBeta = 1. / (4. + alpha)
+
+        self.jac.setVec2(
+            'u_resolution',
             scene.tex_width,
             scene.tex_height
-            # GL_RGBA32F
         )
+
+        self.jac.setFloat('alpha', alpha)
+        self.jac.setFloat('rBeta', rBeta)
+
+        b.bind(2)
+
+        for _ in range(self.iterations):
+
+            # x_write.toGPU(0, GL_WRITE_ONLY)
+            x_write.toGPU( 0, 0, GL_FALSE, 0, GL_WRITE_ONLY, GL_RGBA32F )
+            x_read.bind(1)
+
+            self.jac(
+                (scene.tex_width + 15) // 16,
+                (scene.tex_height + 15) // 16,
+                1
+            )
+
+            glMemoryBarrier(
+                GL_SHADER_IMAGE_ACCESS_BARRIER_BIT |
+                GL_TEXTURE_FETCH_BARRIER_BIT
+            )
+
+            x_read, x_write = x_write, x_read
+
+        return x_read, x_write
+
+class DiffuseVelocity:
+    def __init__(self, scene, kappa=10.):
+        self.solver = Jacobi( iterations=40 )
+        self.kappa = kappa
+        self.original = Texture( scene.tex_width, scene.tex_height )
 
         scene.on_render(self.render)
 
-    def render( self, scene ):
+    def render(self, scene):
 
+        self.original.copy_from( scene.forces_r )
 
-        if (self.original.width != scene.tex_width or
-            self.original.height != scene.tex_height):
-            self.original.resize(scene.tex_width, scene.tex_height)
+        alpha = self.kappa ** 2 / scene.dt
+        rBeta = 1. / (4. + alpha)
 
-        self.original.copy_from(scene.forces_r)
-
-        self.original.bind(2)
-        for i in range( 40 ):
-
-            alpha = self.alpha ** 2 / scene.dt
-            rBeta = 1. / (4 + alpha)
-
-            # print( alpha )
-
-            self.jac.setVec2('u_resolution', scene.tex_width, scene.tex_height)
-            self.jac.setFloat('alpha', alpha)
-            self.jac.setFloat('rBeta', rBeta)
-            self.jac.setFloat('time', scene.dt)
-
-
-            scene.forces_w.toGPU( 0, 0, GL_FALSE, 0, GL_READ_WRITE, GL_RGBA16F )
-            scene.forces_r.bind(1)
-
-            self.jac((scene.tex_width + 16 - 1) // 16, (scene.tex_height + 16 - 1) // 16, 1)
-
-            glMemoryBarrier(GL_SHADER_IMAGE_ACCESS_BARRIER_BIT |
-                            GL_TEXTURE_FETCH_BARRIER_BIT)
-
-            scene.forces_r, scene.forces_w = scene.forces_w, scene.forces_r
-
-class JacobiDye:
-    def __init__( self, scene, alpha, rBeta ):
-        self.scene = scene
-
-        self.jac = DispatchCompute( compute_jacobi )
-        self.alpha = alpha
-        self.rBeta = rBeta
-
-        self.original = Texture(
-            scene.tex_width,
-            scene.tex_height
-            # GL_RGBA32F
+        scene.forces_r, scene.forces_w = self.solver.solve(
+            scene,
+            scene.forces_r,
+            scene.forces_w,
+            self.original,
+            alpha=alpha,
+            rBeta=rBeta
         )
 
-        self.original.copy_from(scene.dye_r)
+class Pressure:
+    def __init__(self, scene, x=1.):
+        self.solver = Jacobi(iterations=40)
+        self.x = x
+
+        self.original = Texture( scene.tex_width, scene.tex_height )
 
         scene.on_render(self.render)
 
-    def render( self, scene ):
+    def render(self, scene):
 
-        if (self.original.width != scene.tex_width or
-            self.original.height != scene.tex_height):
-            self.original.resize(scene.tex_width, scene.tex_height)
+        # scene.pressure_r.clear()
+        scene.pressure_w.clear()
 
-        self.original.bind(2)
-        for i in range( 40 ):
+        scene.pressure_r, scene.pressure_w = self.solver.solve(
+            scene,
+            scene.pressure_r,
+            scene.pressure_w,
+            scene.divergence,
+            alpha=-(self.x**2),
+            rBeta=.25
+        )
 
-            alpha = self.alpha ** 2 / scene.dt
-            rBeta = 1. / (4 + alpha)
+class DiffuseDye:
+    def __init__(self, scene, alpha):
+        self.solver = Jacobi(iterations=40)
+        self.alpha=alpha
 
-            # print( alpha )
+        self.original = Texture( scene.tex_width, scene.tex_height )
 
-            self.jac.setVec2('u_resolution', scene.tex_width, scene.tex_height)
-            self.jac.setFloat('alpha', alpha)
-            self.jac.setFloat('rBeta', rBeta)
-            self.jac.setFloat('time', scene.dt)
+        scene.on_render(self.render)
 
+    def render(self, scene):
 
-            scene.dye_w.toGPU( 0, 0, GL_FALSE, 0, GL_READ_WRITE, GL_RGBA16F )
-            scene.dye_r.bind(1)
+        self.original.copy_from( scene.dye_r )
 
-            self.jac((scene.tex_width + 16 - 1) // 16, (scene.tex_height + 16 - 1) // 16, 1)
+        alpha = self.alpha ** 2 / scene.dt
+        rBeta = 1. / (4. + alpha)
 
-            glMemoryBarrier(GL_SHADER_IMAGE_ACCESS_BARRIER_BIT |
-                            GL_TEXTURE_FETCH_BARRIER_BIT)
-
-            scene.dye_r, scene.dye_w = scene.dye_w, scene.dye_r
-
-        
+        scene.dye_r, scene.dye_w = self.solver.solve(
+            scene,
+            scene.dye_r,
+            scene.dye_w,
+            self.original,
+            alpha=alpha,
+            rBeta=rBeta
+        )
