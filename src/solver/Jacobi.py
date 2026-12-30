@@ -13,7 +13,7 @@ compute_jacobi = '''
 
 layout(local_size_x = 16, local_size_y = 16) in;
 
-layout(rgba32f, binding = 0) uniform image2D substanceOut;
+layout(rgba16f, binding = 0) uniform writeonly restrict image2D substanceOut;
 
 layout(binding = 1) uniform sampler2D xTexture;
 layout(binding = 2) uniform sampler2D bTexture;
@@ -108,7 +108,7 @@ class Jacobi:
 
 class DiffuseVelocity:
     def __init__(self, scene, kappa=10.):
-        self.solver = Jacobi( iterations=40 )
+        self.solver = Jacobi( iterations=20 )
         self.kappa = kappa
         self.original = Texture( scene.tex_width, scene.tex_height )
 

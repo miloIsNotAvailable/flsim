@@ -82,8 +82,8 @@ class Scene( GLFW ):
         self.mouse_pressed = False
         self.mouse_right_pressed = False
 
-        self.tex_width = 700
-        self.tex_height = 700
+        self.tex_width = 512
+        self.tex_height = 512
 
         self.dye_r = Texture( self.tex_width, self.tex_height )
         self.dye_w = Texture( self.tex_width, self.tex_height )
@@ -100,6 +100,8 @@ class Scene( GLFW ):
         self.program.attach(compileShader(vertex_shader, GL_VERTEX_SHADER))
         self.program.attach(compileShader(frag_shader, GL_FRAGMENT_SHADER))
         self.program.link()
+
+        self.program.setVec2( "u_resolution", WIDTH, HEIGHT )
 
         self._render_fns = []
 
@@ -138,6 +140,8 @@ class Scene( GLFW ):
         self.width = width
         self.height = height
 
+        self.program.setVec2( "u_resolution", width, height )
+
         # self.tex_width = 512
         # self.tex_height = 512
 
@@ -165,7 +169,7 @@ class Scene( GLFW ):
         glViewport(0, 0, self.width, self.height)
         glClear(GL_COLOR_BUFFER_BIT)
         # scene.forces_r.bind(0)
-        self.program.setVec2('u_resolution', scene.width, scene.height)
+        # self.program.setVec2('u_resolution', scene.width, scene.height)
         self.program.use()
         self.dye_r.bind(0)
 
@@ -220,37 +224,37 @@ vao.attach(
     offset=0
 )
 
-program = Program()
-program.attach(compileShader(vertex_shader, GL_VERTEX_SHADER))
-program.attach(compileShader(fragment_shader, GL_FRAGMENT_SHADER))
-program.link()
+# program = Program()
+# program.attach(compileShader(vertex_shader, GL_VERTEX_SHADER))
+# program.attach(compileShader(fragment_shader, GL_FRAGMENT_SHADER))
+# program.link()
 
-program.setVec2( "u_resolution", WIDTH, HEIGHT )
+# program.setVec2( "u_resolution", WIDTH, HEIGHT )
 
-sizeof_uint32 = ctypes.sizeof( ctypes.c_uint32 )
-sizeof_float32 = ctypes.sizeof( ctypes.c_float )
+# sizeof_uint32 = ctypes.sizeof( ctypes.c_uint32 )
+# sizeof_float32 = ctypes.sizeof( ctypes.c_float )
 
-inpData = np.array([1., 2., 3., 4., 5.], dtype=np.float32)
+# inpData = np.array([1., 2., 3., 4., 5.], dtype=np.float32)
 
-a = DispatchCompute( shader )
+# a = DispatchCompute( shader )
 
-inpVals = Buffer(
-    GL_SHADER_STORAGE_BUFFER,
-    len(inpData) * sizeof_float32,
-    inpData,
-    GL_DYNAMIC_COPY
-)
+# inpVals = Buffer(
+#     GL_SHADER_STORAGE_BUFFER,
+#     len(inpData) * sizeof_float32,
+#     inpData,
+#     GL_DYNAMIC_COPY
+# )
 
-idx = 0
-inpVals.toGPU(idx)
+# idx = 0
+# inpVals.toGPU(idx)
 
-a((len(inpData) + 64 - 1) // 64, 1, 1)
+# a((len(inpData) + 64 - 1) // 64, 1, 1)
 
-outs = inpVals.toCPU(dtype=np.float32)
-print(outs)
+# outs = inpVals.toCPU(dtype=np.float32)
+# print(outs)
 
 AdvectVelocity( scene )
-DiffuseVelocity( scene, kappa=10.01 )
+DiffuseVelocity( scene, kappa=100.01 )
 NeumannVelocity( scene )
 MouseSplat( scene, .05, color=[.4, .4, 1.] )
 Divergence( scene )

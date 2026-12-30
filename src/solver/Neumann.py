@@ -6,7 +6,7 @@ compute_boundary = '''
 
 layout(local_size_x = 16, local_size_y = 16) in;
 
-layout(rgba32f, binding = 0) uniform image2D xOut;
+layout(rgba16f, binding = 0) uniform image2D xOut;
 
 layout(binding = 1) uniform sampler2D xTexture;
 

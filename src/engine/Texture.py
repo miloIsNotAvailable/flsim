@@ -2,65 +2,81 @@ from OpenGL.GL import *
 import numpy as np
 
 class Texture:
-    def __init__(self, width, height, internal_format=GL_RGBA32F):
+    def __init__( self, width, height,
+                  internal_format=GL_RGBA16F,
+                  target=GL_TEXTURE_2D,
+                  level=0,
+                  border=0,
+                  format=GL_RGBA,
+                  type=GL_FLOAT,
+                  pixels=None ):
+
         self.width = width
         self.height = height
 
+        self.internal_format = internal_format
+        self.target = target
+        self.level = level
+        self.border = border
+        self.format = format
+        self.type = type
+        self.pixels = pixels
+
         self.texture = glGenTextures(1)
 
-        glBindTexture(GL_TEXTURE_2D, self.texture)
+        glBindTexture(self.target, self.texture)
 
         glTexImage2D(
-            GL_TEXTURE_2D,
-            0,
-            internal_format,
-            width,
-            height,
-            0,
-            GL_RGBA,
-            GL_FLOAT,
-            None
+            self.target,
+            self.level,
+            self.internal_format,
+            self.width,
+            self.height,
+            self.border,
+            self.format,
+            self.type,
+            self.pixels
         )
 
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR)
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR)
+        glTexParameteri(self.target, GL_TEXTURE_MIN_FILTER, GL_LINEAR)
+        glTexParameteri(self.target, GL_TEXTURE_MAG_FILTER, GL_LINEAR)
 
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE)
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE)
+        glTexParameteri(self.target, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE)
+        glTexParameteri(self.target, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE)
 
     def bind(self, unit=0):
         glActiveTexture(GL_TEXTURE0 + unit)
-        glBindTexture(GL_TEXTURE_2D, self.texture)
+        glBindTexture(self.target, self.texture)
 
     def resize(self, width, height):
         self.width = width
         self.height = height
 
-        glBindTexture(GL_TEXTURE_2D, self.texture)
+        glBindTexture(self.target, self.texture)
 
         glTexImage2D(
-            GL_TEXTURE_2D,
-            0,
-            GL_RGBA32F,
-            width,
-            height,
-            0,
-            GL_RGBA,
-            GL_FLOAT,
+            self.target,
+            self.level,
+            self.internal_format,
+            self.width,
+            self.height,
+            self.border,
+            self.format,
+            self.type,
             None
         )
 
-        glBindTexture(GL_TEXTURE_2D, 0)
+        glBindTexture(self.target, 0)
 
     def toGPU( self, unit, level, layered, layer, access, format ):
         glBindImageTexture(
             unit,
             self.id(),
-            level,
+            self.level,
             layered,
             layer,
             access,
-            format
+            self.internal_format
         )
 
     def clear( self, val=[0., 0., 0., 0.] ):
@@ -68,25 +84,25 @@ class Texture:
 
         glClearTexImage(
             self.id(),
-            0,
-            GL_RGBA,
-            GL_FLOAT,
+            self.level,
+            self.format,
+            self.type,
             zero
         )
 
-    def copy_from(self, source):
+    def copy_from( self, source ):
         copy_width = min(self.width, source.width)
         copy_height = min(self.height, source.height)
 
         glCopyImageSubData(
             source.id(),
-            GL_TEXTURE_2D,
-            0,
+            source.target,
+            source.level,
             0, 0, 0,
 
             self.id(),
-            GL_TEXTURE_2D,
-            0,
+            self.target,
+            self.level,
             0, 0, 0,
 
             copy_width,
@@ -94,21 +110,21 @@ class Texture:
             1
         )
 
-    def toCPU(self):
-        glBindTexture(GL_TEXTURE_2D, self.texture)
+    def toCPU( self, dtype=np.float32 ):
+        glBindTexture(self.target, self.texture)
 
         data = glGetTexImage(
-            GL_TEXTURE_2D,
-            0,
-            GL_RGBA,
-            GL_FLOAT
+            self.target,
+            self.level,
+            self.format,
+            self.type
         )
 
-        return np.frombuffer(data, dtype=np.float32).reshape(
+        return np.frombuffer(data, dtype=dtype).reshape(
             self.height,
             self.width,
             4
         ).copy()
 
-    def id(self):
+    def id( self ):
         return self.texture

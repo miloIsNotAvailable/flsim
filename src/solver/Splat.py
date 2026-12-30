@@ -32,8 +32,8 @@ layout(std430, binding = 0) buffer Vals
     float vals[];
 };
 
-layout(rgba32f, binding = 0) readonly uniform image2D uVelocityRead;
-layout(rgba32f, binding = 1) writeonly uniform image2D uVelocityWrite;
+layout(rgba16f, binding = 0) readonly uniform image2D uVelocityRead;
+layout(rgba16f, binding = 1) writeonly uniform image2D uVelocityWrite;
 
 uniform vec2 u_resolution;
 uniform vec2 u_mouse;

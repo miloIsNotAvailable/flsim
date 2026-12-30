@@ -13,7 +13,7 @@ compute_advect = '''
 
 layout(local_size_x = 16, local_size_y = 16) in;
 
-layout(rgba32f, binding = 0) uniform image2D substanceOut;
+layout(rgba16f, binding = 0) uniform image2D substanceOut;
 
 layout(binding = 1) uniform sampler2D substanceTexture;
 layout(binding = 2) uniform sampler2D velocityTexture;
@@ -51,18 +51,16 @@ vec4 bilerp(sampler2D sam, vec2 uv, vec2 tsize) {
 vec4 advect(vec2 coords, float timestep, float rdx) {
     vec2 tex_size = 1.0 / u_resolution;
 
-    vec4 uNew = bilerp(
+    vec4 uNew = texture(
         velocityTexture,
-        coords,
-        tex_size
+        coords
     );
 
     vec2 pos = coords - uNew.xy * timestep;
 
-    vec4 xNew = bilerp(
+    vec4 xNew = texture(
         substanceTexture,
-        pos,
-        tex_size
+        pos
     );
 
     float d = 1.0 + decay * timestep;

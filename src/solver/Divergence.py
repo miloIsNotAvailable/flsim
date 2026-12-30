@@ -9,7 +9,7 @@ compute_divergence = '''
 
 layout(local_size_x = 16, local_size_y = 16) in;
 
-layout(rgba32f, binding = 0) uniform image2D divOut;
+layout(rgba16f, binding = 0) uniform image2D divOut;
 
 layout(binding = 1) uniform sampler2D wTexture;
 
